@@ -3583,6 +3583,19 @@ function parseBoxLabelQr(scanValue) {
     return { parts, boxId: parts[2] || null };
 }
 
+// Box IDs scanned for one product (saved with the record as boxIds). Old labels have no ID, so the
+// list can be shorter than the box count; it is never longer (trimmed when boxes are taken off).
+function addScannedBoxId(item, boxId) {
+    if (!item) return;
+    if (!Array.isArray(item.boxIds)) item.boxIds = [];
+    if (boxId) item.boxIds.push(boxId);
+}
+function trimScannedBoxIds(item, boxCount) {
+    if (!item || !Array.isArray(item.boxIds)) return;
+    const max = Math.max(0, Number(boxCount) || 0);
+    if (item.boxIds.length > max) item.boxIds = item.boxIds.slice(0, max);
+}
+
 // Process a scanned QR code
 async function processInventoryScan(scanValue) {
     try {
@@ -3620,6 +3633,7 @@ async function processInventoryScan(scanValue) {
             // Update existing item
             inventoryScannedItems[existingIndex].newQuantity = scannedQuantity;
             inventoryScannedItems[existingIndex].scannedAt = new Date();
+            addScannedBoxId(inventoryScannedItems[existingIndex], parsed.boxId);
             showToast(`${品番} の数量を更新しました`, 'info');
         } else {
             // Add new item to the list
@@ -3628,7 +3642,8 @@ async function processInventoryScan(scanValue) {
                 背番号: currentInventory.背番号 || 'N/A',
                 currentQuantity: currentInventory.physicalQuantity || 0,
                 newQuantity: scannedQuantity,
-                scannedAt: new Date()
+                scannedAt: new Date(),
+                boxIds: parsed.boxId ? [parsed.boxId] : []
             });
             showToast(`${品番} をリストに追加しました`, 'success');
         }
@@ -5060,6 +5075,7 @@ function buildTanaoroshiManualSummaryItems() {
             newPhysicalQuantity: currentTanaoroshiProduct.countedPieces || 0,
             oldReservedQuantity: currentTanaoroshiProduct.currentReservedQuantity || 0,
             countedBoxes: currentTanaoroshiProduct.countedBoxes || 0,
+            boxIds: Array.isArray(currentTanaoroshiProduct.boxIds) ? currentTanaoroshiProduct.boxIds.slice() : [],
             difference: (currentTanaoroshiProduct.countedPieces || 0) - (currentTanaoroshiProduct.currentPhysicalQuantity || 0)
         });
     }
@@ -5130,6 +5146,7 @@ function applyNyukoManualChanges(pendingItems) {
                 ...nyukoInputProducts[existingIndex],
                 ...nextProduct
             };
+            trimScannedBoxIds(nyukoInputProducts[existingIndex], item.targetBoxes);
         } else {
             nyukoInputProducts.push(nextProduct);
         }
@@ -6520,6 +6537,7 @@ async function processTanaoroshiScan(scanData) {
         // Increment count for same product
         currentTanaoroshiProduct.countedBoxes += 1;
         currentTanaoroshiProduct.countedPieces += scannedBoxQuantity;
+        addScannedBoxId(currentTanaoroshiProduct, parsed.boxId);
         
         // Update display
         updateTanaoroshiCounterDisplay();
@@ -6536,12 +6554,12 @@ async function processTanaoroshiScan(scanData) {
         return true;
     } else {
         // No product locked - start counting a new product
-        return startCountingProduct(scannedProductNumber, scannedBoxQuantity);
+        return startCountingProduct(scannedProductNumber, scannedBoxQuantity, parsed.boxId);
     }
 }
 
 // Start counting a new product (initial scan - count starts at 1)
-async function startCountingProduct(productNumber, boxQuantity) {
+async function startCountingProduct(productNumber, boxQuantity, boxId = null) {
     try {
         let productData;
         
@@ -6670,7 +6688,8 @@ async function startCountingProduct(productNumber, boxQuantity) {
             currentPhysicalQuantity: productData.currentPhysicalQuantity || 0,
             currentReservedQuantity: productData.currentReservedQuantity || 0,
             countedBoxes: 1, // Start at 1, not 0
-            countedPieces: boxQuantity // Start with first box quantity
+            countedPieces: boxQuantity, // Start with first box quantity
+            boxIds: boxId ? [boxId] : []
         };
         
         // Update product display
@@ -6784,6 +6803,7 @@ function decrementCurrentTanaoroshi() {
         // Reset to 0 without removing — user may still be counting
         currentTanaoroshiProduct.countedBoxes = 0;
         currentTanaoroshiProduct.countedPieces = 0;
+        currentTanaoroshiProduct.boxIds = [];
         updateTanaoroshiCounterDisplay();
         flashTanaoroshiCounterArea('error');
         showToast('カウントを0に戻しました', 'info');
@@ -6792,6 +6812,7 @@ function decrementCurrentTanaoroshi() {
 
     currentTanaoroshiProduct.countedBoxes -= 1;
     currentTanaoroshiProduct.countedPieces -= currentTanaoroshiProduct.収容数;
+    trimScannedBoxIds(currentTanaoroshiProduct, currentTanaoroshiProduct.countedBoxes);
     updateTanaoroshiCounterDisplay();
     flashTanaoroshiCounterArea('error');
     showToast(`1箱減らしました (${currentTanaoroshiProduct.countedBoxes}箱)`, 'info');
@@ -6840,6 +6861,7 @@ async function completeTanaoroshiCount() {
         newPhysicalQuantity: countedPieces,
         oldReservedQuantity: product.currentReservedQuantity,
         countedBoxes: product.countedBoxes,
+        boxIds: Array.isArray(product.boxIds) ? product.boxIds.slice() : [],
         difference: difference
     });
     
@@ -6986,12 +7008,14 @@ function decrementTanaoroshiProduct(index) {
     product.countedPieces -= product.収容数;
     product.newPhysicalQuantity -= product.収容数;
     product.difference = product.newPhysicalQuantity - product.oldPhysicalQuantity;
+    trimScannedBoxIds(product, product.countedBoxes);
     saveTanaoroshiToStorage();
 
     // If this is the active product, refresh counter display
     if (currentTanaoroshiProduct && currentTanaoroshiProduct.品番 === product.品番) {
         currentTanaoroshiProduct.countedBoxes = product.countedBoxes;
         currentTanaoroshiProduct.countedPieces = product.countedPieces;
+        trimScannedBoxIds(currentTanaoroshiProduct, product.countedBoxes);
         updateTanaoroshiCounterDisplay();
         flashTanaoroshiCounterArea('error');
     }
@@ -7381,11 +7405,11 @@ async function processNyukoScan(scanData) {
     }
     
     // Process the scan - fetch product data if needed, then add to list
-    return processNyukoProductScan(scannedProductNumber, scannedBoxQuantity);
+    return processNyukoProductScan(scannedProductNumber, scannedBoxQuantity, parsed.boxId);
 }
 
 // Process product scan - fetch data and add to list
-async function processNyukoProductScan(productNumber, boxQuantity) {
+async function processNyukoProductScan(productNumber, boxQuantity, boxId = null) {
     try {
         let productData;
         
@@ -7469,7 +7493,7 @@ async function processNyukoProductScan(productNumber, boxQuantity) {
         }
         
         // Add to list or increment existing entry
-        addOrIncrementProduct(productNumber, productData, boxQuantity);
+        addOrIncrementProduct(productNumber, productData, boxQuantity, boxId);
         
         // Update display to show this product
         updateProductDisplay(productNumber, productData);
@@ -7499,7 +7523,7 @@ async function processNyukoProductScan(productNumber, boxQuantity) {
 }
 
 // Add product to list or increment if already exists
-function addOrIncrementProduct(productNumber, productData, boxQuantity) {
+function addOrIncrementProduct(productNumber, productData, boxQuantity, boxId = null) {
     // Find existing entry in the list
     const existingIndex = nyukoInputProducts.findIndex(p => p.品番 === productNumber);
     
@@ -7507,6 +7531,7 @@ function addOrIncrementProduct(productNumber, productData, boxQuantity) {
         // Increment existing entry
         nyukoInputProducts[existingIndex].inputBoxes += 1;
         nyukoInputProducts[existingIndex].inputQuantity += boxQuantity;
+        addScannedBoxId(nyukoInputProducts[existingIndex], boxId);
         console.log(`📦 Incremented ${productNumber}: ${nyukoInputProducts[existingIndex].inputBoxes} boxes`);
     } else {
         // Add new entry with count = 1
@@ -7527,7 +7552,8 @@ function addOrIncrementProduct(productNumber, productData, boxQuantity) {
             oldPhysicalQuantity: productData.currentPhysicalQuantity || 0,
             oldReservedQuantity: productData.currentReservedQuantity || 0,
             inputQuantity: boxQuantity,
-            inputBoxes: 1
+            inputBoxes: 1,
+            boxIds: boxId ? [boxId] : []
         });
         console.log(`📦 Added new product ${productNumber}: 1 box`);
     }
@@ -7619,6 +7645,7 @@ function decrementCurrentNyuko() {
 
     product.inputBoxes -= 1;
     product.inputQuantity -= product.収容数;
+    trimScannedBoxIds(product, product.inputBoxes);
     saveNyukoToStorage();
     updateNyukoCounterDisplay(currentDisplayedProduct);
     flashCounterArea('error');
@@ -7786,6 +7813,7 @@ function decrementNyukoProduct(index) {
     // Decrement by 1 box
     product.inputBoxes -= 1;
     product.inputQuantity -= product.収容数;
+    trimScannedBoxIds(product, product.inputBoxes);
     saveNyukoToStorage();
 
     // If this is the currently displayed product, refresh counter

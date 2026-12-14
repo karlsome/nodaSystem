@@ -3972,6 +3972,14 @@ app.get('/api/inventory/current/:productNumber', async (req, res) => {
 });
 
 // Submit inventory count (棚卸し)
+// Box IDs scanned from DCP interactive labels (QR "品番,数量,boxId"). Kept as boxIds on the
+// inventory record only when there is at least one; old labels have no ID.
+function cleanScannedBoxIds(list) {
+    if (!Array.isArray(list)) return [];
+    const ids = list.map(id => String(id == null ? '' : id).trim()).filter(id => id && id.length <= 100);
+    return ids.slice(0, 1000);
+}
+
 app.post('/api/inventory/count-submit', async (req, res) => {
     try {
         const { items, submittedBy, submittedAt } = req.body;
@@ -4063,6 +4071,8 @@ app.post('/api/inventory/count-submit', async (req, res) => {
                     source: `Freya Sims 棚卸し - ${submittedBy}`,
                     note: `Physical inventory count: ${oldPhysicalQuantity} → ${newPhysicalQuantity} (${quantityDifference >= 0 ? '+' : ''}${quantityDifference})`
                 };
+                const countBoxIds = cleanScannedBoxIds(item.boxIds);
+                if (countBoxIds.length) transactionRecord.boxIds = countBoxIds;
 
                 // Insert the new record
                 await inventoryCollection.insertOne(transactionRecord);
@@ -4213,6 +4223,8 @@ app.post('/api/tanaoroshi/submit', async (req, res) => {
                         note: `added ${newPhysicalQuantity} because missing from inventory`,
                         工場: factory
                     };
+                    const newBoxIds = cleanScannedBoxIds(product.boxIds);
+                    if (newBoxIds.length) transactionRecord.boxIds = newBoxIds;
 
                     await inventoryCollection.insertOne(transactionRecord);
 
@@ -4301,6 +4313,8 @@ app.post('/api/tanaoroshi/submit', async (req, res) => {
                     note: note,
                     工場: factory
                 };
+                const countedBoxIds = cleanScannedBoxIds(product.boxIds);
+                if (countedBoxIds.length) transactionRecord.boxIds = countedBoxIds;
 
                 // Insert the new record
                 await inventoryCollection.insertOne(transactionRecord);
@@ -4528,6 +4542,9 @@ app.post('/api/nyuko/submit', async (req, res) => {
                         isNew: false
                     });
                 }
+
+                const inputBoxIds = cleanScannedBoxIds(product.boxIds);
+                if (inputBoxIds.length) transactionRecord.boxIds = inputBoxIds;
 
                 // Insert the new record
                 await inventoryCollection.insertOne(transactionRecord);
