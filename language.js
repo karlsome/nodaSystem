@@ -188,6 +188,7 @@ const translations = {
 
         // Tanaoroshi Messages
         'qr-format-invalid': 'QRコード形式が無効です (形式: 品番,数量 または 品番,数量,箱ID)',
+        'box-already-scanned': 'このQRコードは既にスキャン済みです',
         'qr-data-invalid': 'QRコードデータが無効です',
         'fetching-product-info': '製品情報を取得中...',
         'product-not-found-error': '製品が見つかりません',
@@ -425,6 +426,7 @@ const translations = {
 
         // Tanaoroshi Messages
         'qr-format-invalid': 'Invalid QR code format (Format: Product Code, Quantity[, Box ID])',
+        'box-already-scanned': 'You already scanned this QR code',
         'qr-data-invalid': 'Invalid QR code data',
         'fetching-product-info': 'Fetching product information...',
         'product-not-found-error': 'Product not found',

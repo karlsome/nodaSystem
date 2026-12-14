@@ -3590,6 +3590,21 @@ function addScannedBoxId(item, boxId) {
     if (!Array.isArray(item.boxIds)) item.boxIds = [];
     if (boxId) item.boxIds.push(boxId);
 }
+// True when boxId is already in one of the items' boxIds (same box label scanned twice).
+function isBoxIdAlreadyScanned(boxId, items) {
+    if (!boxId) return false;
+    return items.some(item => item && Array.isArray(item.boxIds) && item.boxIds.includes(boxId));
+}
+// Tell the worker this box label was already scanned; the scan is not counted.
+function notifyBoxAlreadyScanned(boxId) {
+    showToast(`${t('box-already-scanned')} (${boxId})`, 'error');
+    if (window.audioManager) {
+        audioManager.playAlert();
+        setTimeout(() => {
+            audioManager.stopAlert();
+        }, 2000);
+    }
+}
 function trimScannedBoxIds(item, boxCount) {
     if (!item || !Array.isArray(item.boxIds)) return;
     const max = Math.max(0, Number(boxCount) || 0);
@@ -3607,6 +3622,11 @@ async function processInventoryScan(scanValue) {
             return;
         }
         const parts = parsed.parts;
+
+        if (isBoxIdAlreadyScanned(parsed.boxId, inventoryScannedItems)) {
+            notifyBoxAlreadyScanned(parsed.boxId);
+            return;
+        }
 
         const 品番 = parts[0].trim();
         const scannedQuantity = parseInt(parts[1].trim());
@@ -6498,6 +6518,18 @@ async function processTanaoroshiScan(scanData) {
         showToast('❌ ' + t('qr-data-invalid'), 'error');
         return false;
     }
+
+    // Same box label scanned twice: in the product being counted, or in a finished count. A finished
+    // count of this same product is left out while nothing is locked, because scanning it again
+    // starts a recount that replaces that entry (overwrite confirm in startCountingProduct).
+    const tanaoroshiBoxLists = [currentTanaoroshiProduct].concat(
+        tanaoroshiCountedProducts.filter(p => currentTanaoroshiProduct || p.品番 !== scannedProductNumber)
+    );
+    if (isBoxIdAlreadyScanned(parsed.boxId, tanaoroshiBoxLists)) {
+        notifyBoxAlreadyScanned(parsed.boxId);
+        if (currentTanaoroshiProduct) flashTanaoroshiCounterArea('error');
+        return false;
+    }
     
     // STRICT MODE: If a product is already being counted, only allow same product
     if (currentTanaoroshiProduct) {
@@ -7401,6 +7433,12 @@ async function processNyukoScan(scanData) {
 
     if (!scannedProductNumber || isNaN(scannedBoxQuantity)) {
         showToast('❌ ' + t('qr-data-invalid'), 'error');
+        return false;
+    }
+
+    if (isBoxIdAlreadyScanned(parsed.boxId, nyukoInputProducts)) {
+        notifyBoxAlreadyScanned(parsed.boxId);
+        flashCounterArea('error');
         return false;
     }
     
