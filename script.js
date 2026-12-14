@@ -3575,16 +3575,25 @@ async function handleInventoryScan(e) {
     console.log('⌨️ Key captured:', e.key, '| Current buffer:', scanBuffer);
 }
 
+// Parse a box label QR: "品番,数量" (old labels) or "品番,数量,boxId" (DCP interactive since 2026-12,
+// e.g. "GN519-10200,20,ABC-20261214-B3"). Returns { parts, boxId } or null when the field count is wrong.
+function parseBoxLabelQr(scanValue) {
+    const parts = String(scanValue || '').split(',').map(p => p.trim());
+    if (parts.length !== 2 && parts.length !== 3) return null;
+    return { parts, boxId: parts[2] || null };
+}
+
 // Process a scanned QR code
 async function processInventoryScan(scanValue) {
     try {
         // Parse the scanned value (format: "品番,数量")
-        const parts = scanValue.split(',');
+        const parsed = parseBoxLabelQr(scanValue);
 
-        if (parts.length !== 2) {
+        if (!parsed) {
             showToast(t('invalid-qr-format'), 'error');
             return;
         }
+        const parts = parsed.parts;
 
         const 品番 = parts[0].trim();
         const scannedQuantity = parseInt(parts[1].trim());
@@ -6457,12 +6466,13 @@ function tanaoroshiKeyHandler(event) {
 async function processTanaoroshiScan(scanData) {
     console.log('📦 Tanaoroshi scan received:', scanData);
 
-    // Parse QR code format: "GN519-10200,20"
-    const parts = scanData.split(',');
-    if (parts.length !== 2) {
+    // Parse QR code format: "GN519-10200,20" or "GN519-10200,20,<boxId>"
+    const parsed = parseBoxLabelQr(scanData);
+    if (!parsed) {
         showToast('❌ ' + t('qr-format-invalid'), 'error');
         return false;
     }
+    const parts = parsed.parts;
 
     const scannedProductNumber = parts[0].trim();
     const scannedBoxQuantity = parseInt(parts[1].trim());
@@ -7354,12 +7364,13 @@ function nyukoKeyHandler(event) {
 async function processNyukoScan(scanData) {
     console.log('📦 Nyuko scan received:', scanData);
 
-    // Parse QR code format: "GN519-10200,20"
-    const parts = scanData.split(',');
-    if (parts.length !== 2) {
+    // Parse QR code format: "GN519-10200,20" or "GN519-10200,20,<boxId>"
+    const parsed = parseBoxLabelQr(scanData);
+    if (!parsed) {
         showToast('❌ ' + t('qr-format-invalid'), 'error');
         return false;
     }
+    const parts = parsed.parts;
 
     const scannedProductNumber = parts[0].trim();
     const scannedBoxQuantity = parseInt(parts[1].trim());

@@ -113,7 +113,7 @@ const translations = {
         'device-update': 'デバイス更新:',
 
         // Inventory Messages
-        'invalid-qr-format': '無効なQRコード形式です。形式: 品番,数量',
+        'invalid-qr-format': '無効なQRコード形式です。形式: 品番,数量 (または 品番,数量,箱ID)',
         'invalid-product-quantity': '品番または数量が無効です',
         'product-not-found': 'は在庫に存在しません',
         'quantity-updated': 'の数量を更新しました',
@@ -187,7 +187,7 @@ const translations = {
         'no-inventory': '在庫なし',
 
         // Tanaoroshi Messages
-        'qr-format-invalid': 'QRコード形式が無効です (形式: 品番,数量)',
+        'qr-format-invalid': 'QRコード形式が無効です (形式: 品番,数量 または 品番,数量,箱ID)',
         'qr-data-invalid': 'QRコードデータが無効です',
         'fetching-product-info': '製品情報を取得中...',
         'product-not-found-error': '製品が見つかりません',
@@ -350,7 +350,7 @@ const translations = {
         'device-update': 'Device update:',
 
         // Inventory Messages
-        'invalid-qr-format': 'Invalid QR code format. Format: Product Code, Quantity',
+        'invalid-qr-format': 'Invalid QR code format. Format: Product Code, Quantity (or Product Code, Quantity, Box ID)',
         'invalid-product-quantity': 'Invalid product code or quantity',
         'product-not-found': 'does not exist in inventory',
         'quantity-updated': 'quantity updated',
@@ -424,7 +424,7 @@ const translations = {
         'no-inventory': 'No Inventory',
 
         // Tanaoroshi Messages
-        'qr-format-invalid': 'Invalid QR code format (Format: Product Code, Quantity)',
+        'qr-format-invalid': 'Invalid QR code format (Format: Product Code, Quantity[, Box ID])',
         'qr-data-invalid': 'Invalid QR code data',
         'fetching-product-info': 'Fetching product information...',
         'product-not-found-error': 'Product not found',
